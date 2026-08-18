@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>شاركونا رأيكم</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-900 text-white min-h-screen flex items-center justify-center p-4">
+
+  <div class="bg-slate-800 p-8 rounded-2xl shadow-2xl w-full max-w-md text-center border border-slate-700">
+    <h1 id="shopTitle" class="text-2xl font-bold mb-2 text-white">أهلاً بك!</h1>
+    <p class="text-slate-400 text-sm mb-6">كيف كانت تجربتك معنا اليوم؟</p>
+
+    <!-- نجوم التقييم -->
+    <div class="flex justify-center gap-2 mb-6" dir="ltr">
+      <button onclick="rate(1)" class="text-4xl hover:scale-125 transition">⭐</button>
+      <button onclick="rate(2)" class="text-4xl hover:scale-125 transition">⭐</button>
+      <button onclick="rate(3)" class="text-4xl hover:scale-125 transition">⭐</button>
+      <button onclick="rate(4)" class="text-4xl hover:scale-125 transition">⭐</button>
+      <button onclick="rate(5)" class="text-4xl hover:scale-125 transition">⭐</button>
+    </div>
+
+    <!-- نموذج الملاحظات الداخلية (للتقييم المنخفض) -->
+    <div id="feedbackBox" class="hidden text-right border-t border-slate-700 pt-6">
+      <p class="text-amber-400 font-medium mb-2 text-sm">نأسف لعدم رضامك! يرجى إخبارنا بالسبب لنقوم بالتحسين فوراً:</p>
+      <textarea id="feedbackText" rows="3" placeholder="اكتب ملاحظتك هنا..." class="w-full p-3 bg-slate-700 border border-slate-600 rounded-lg text-white mb-4 focus:outline-none"></textarea>
+      <button onclick="submitFeedback()" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold p-3 rounded-lg">إرسال للمفهوم مباشرة</button>
+    </div>
+  </div>
+
+  <script src="supabase.js"></script>
+  <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const shopId = urlParams.get('shop');
+    let currentShop = null;
+    let selectedRating = 0;
+
+    // جلب بيانات المحل فور فتح الصفحة
+    async function loadShop() {
+      if (!shopId) return;
+      const { data } = await supabase.from('shops').select('*').eq('id', shopId).single();
+      if (data) {
+        currentShop = data;
+        document.getElementById('shopTitle').innerText = `أهلاً بك في ${data.shop_name}`;
+      }
+    }
+    loadShop();
+
+    // منطق التوجيه الذكي
+    function rate(stars) {
+      selectedRating = stars;
+      if (stars >= 4) {
+        // تقييم ممتاز -> تحويل مباشر لخرائط جوجل
+        window.location.href = currentShop.google_maps_url;
+      } else {
+        // تقييم ضعيف -> إظهار صندوق الشكوى
+        document.getElementById('feedbackBox').classList.remove('hidden');
+      }
+    }
+
+    // إرسال الملاحظة وإشعارات الواتساب
+    async function submitFeedback() {
+      const message = document.getElementById('feedbackText').value;
+
+      // حفظ في Supabase
+      await supabase.from('feedback').insert([{
+        shop_id: shopId,
+        rating: selectedRating,
+        message: message
+      }]);
+
+      // فتح رابط الواتساب لإرسال الملاحظة لمالك المحل مباشرة
+      const waText = encodeURIComponent(`ملاحظة جديدة من زبون غير راضٍ:\nالتقييم: ${selectedRating}/5\nالملاحظة: ${message}`);
+      window.location.href = `https://wa.me/${currentShop.whatsapp_number}?text=${waText}`;
+    }
+  </script>
+</body>
+</html>
